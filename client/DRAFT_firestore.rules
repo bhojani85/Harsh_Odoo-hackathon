@@ -1,0 +1,154 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && (request.auth.token.email_verified == true || request.auth.providerId == "google.com");
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == "Administrator";
+    }
+
+    function isVendor() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == "Vendor";
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-\\s#]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // ==========================================
+    // 1. Users Collection Rules
+    // ==========================================
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['email', 'role', 'createdAt'])
+            && data.keys().size() == 3
+            && data.email is string
+            && data.email.size() <= 200
+            && data.role is string
+            && (data.role == 'Administrator' || data.role == 'Vendor')
+            && data.createdAt is string;
+      }
+
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidUser(incoming());
+      allow update: if isSignedIn() && request.auth.uid == userId && isValidUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (incoming().role == existing().role || isAdmin()); // Prevent users from self-promoting unless allowed
+      allow delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 2. Vendors Collection Rules
+    // ==========================================
+    match /vendors/{vendorId} {
+      function isValidVendor(data) {
+        return data.keys().hasAll(['id', 'name', 'category', 'gstin', 'status', 'contact'])
+            && data.id is string && data.id.size() <= 50
+            && data.name is string && data.name.size() <= 200
+            && data.category is string && data.category.size() <= 100
+            && data.gstin is string && data.gstin.size() <= 30
+            && data.status is string && (data.status == 'Verified' || data.status == 'Pending Review' || data.status == 'Flagged')
+            && data.contact is map
+            && data.contact.keys().hasAll(['person', 'email', 'phone'])
+            && data.contact.person is string && data.contact.person.size() <= 150
+            && data.contact.email is string && data.contact.email.size() <= 200
+            && data.contact.phone is string && data.contact.phone.size() <= 50;
+      }
+
+      allow list, get: if isSignedIn();
+      allow create: if isSignedIn() && isValidVendor(incoming());
+      allow update: if isSignedIn() && isValidVendor(incoming())
+        && (isAdmin() || (isVendor() && incoming().id == existing().id && incoming().contact.email == request.auth.token.email));
+      allow delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 3. RFQs (Contract Requests) Rules
+    // ==========================================
+    match /rfqs/{rfqId} {
+      function isValidRFQ(data) {
+        return data.keys().hasAll(['id', 'title', 'category', 'status', 'bidsCount', 'estBudget', 'dueDate', 'description', 'bids'])
+            && data.id is string && data.id.size() <= 50
+            && data.title is string && data.title.size() <= 200
+            && data.category is string && data.category.size() <= 100
+            && data.status is string && (data.status == 'Draft' || data.status == 'Active' || data.status == 'Awarded' || data.status == 'Closed')
+            && data.bidsCount is number
+            && data.estBudget is string && data.estBudget.size() <= 50
+            && data.dueDate is string && data.dueDate.size() <= 50
+            && data.description is string && data.description.size() <= 2000
+            && data.bids is list;
+      }
+
+      allow list, get: if isSignedIn();
+      allow create: if isAdmin() && isValidRFQ(incoming());
+      allow update: if isSignedIn() && isValidRFQ(incoming())
+        && (isAdmin() || (isVendor() && incoming().id == existing().id && incoming().title == existing().title && incoming().bidsCount == existing().bidsCount + 1));
+      allow delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 4. Purchase Orders (Transit Ledger Sheets) Rules
+    // ==========================================
+    match /orders/{orderId} {
+      function isValidOrder(data) {
+        return data.keys().hasAll(['id', 'title', 'vendorName', 'value', 'status', 'date', 'items'])
+            && data.id is string && data.id.size() <= 50
+            && data.title is string && data.title.size() <= 200
+            && data.vendorName is string && data.vendorName.size() <= 200
+            && data.value is string && data.value.size() <= 50
+            && data.status is string && (data.status == 'Processing' || data.status == 'Transit Delayed' || data.status == 'In Transit' || data.status == 'Delivered')
+            && data.date is string && data.date.size() <= 50
+            && data.items is list;
+      }
+
+      allow list, get: if isSignedIn();
+      allow create: if isAdmin() && isValidOrder(incoming());
+      allow update: if isSignedIn() && isValidOrder(incoming())
+        && (isAdmin() || (isVendor() && incoming().id == existing().id && incoming().status == existing().status)); // limits field alterations
+      allow delete: if isAdmin();
+    }
+
+    // ==========================================
+    // 5. Activity Logs Rules
+    // ==========================================
+    match /activityLogs/{logId} {
+      function isValidLog(data) {
+        return data.keys().hasAll(['id', 'category', 'text', 'time'])
+            && data.id is string && data.id.size() <= 100
+            && data.category is string && (data.category == 'success' || data.category == 'alert' || data.category == 'update' || data.category == 'mail')
+            && data.text is string && data.text.size() <= 500
+            && data.time is string && data.time.size() <= 100;
+      }
+
+      allow list, get: if isSignedIn();
+      allow create: if isSignedIn() && isValidLog(incoming());
+      allow update: if false; // Logs are immutable
+      allow delete: if isAdmin();
+    }
+  }
+}

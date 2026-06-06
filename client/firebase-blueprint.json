@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "users": {
+      "title": "UserProfile",
+      "description": "User account role and profile data sync",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Administrator", "Vendor"]
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      },
+      "required": ["email", "role"]
+    },
+    "vendor": {
+      "title": "Vendor",
+      "description": "Supplier registered corporate record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "gstin": { "type": "string" },
+        "status": { "type": "string", "enum": ["Verified", "Pending Review", "Flagged"] },
+        "contact": { "type": "object" },
+        "score": { "type": "number" }
+      },
+      "required": ["id", "name", "category", "gstin", "status"]
+    },
+    "rfq": {
+      "title": "RFQ",
+      "description": "Demand contract request for quotations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string", "enum": ["Draft", "Active", "Awarded", "Closed"] },
+        "bidsCount": { "type": "number" },
+        "estBudget": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "description": { "type": "string" },
+        "bids": { "type": "array" }
+      },
+      "required": ["id", "title", "category", "status", "bidsCount", "estBudget", "dueDate"]
+    },
+    "purchaseOrder": {
+      "title": "PurchaseOrder",
+      "description": "Purchase order and transit ledger invoice status",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "vendorName": { "type": "string" },
+        "value": { "type": "string" },
+        "status": { "type": "string", "enum": ["Processing", "Transit Delayed", "In Transit", "Delivered"] },
+        "date": { "type": "string" },
+        "items": { "type": "array" }
+      },
+      "required": ["id", "title", "vendorName", "value", "status", "date", "items"]
+    },
+    "activityLog": {
+      "title": "ActivityLog",
+      "description": "Unified system audit log entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string", "enum": ["success", "alert", "update", "mail"] },
+        "text": { "type": "string" },
+        "boldText": { "type": "string" },
+        "recipient": { "type": "string" },
+        "time": { "type": "string" }
+      },
+      "required": ["id", "category", "text", "time"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": "users",
+      "description": "Synchronized user profile settings"
+    },
+    "vendors": {
+      "schema": "vendor",
+      "description": "Supplier database records"
+    },
+    "rfqs": {
+      "schema": "rfq",
+      "description": "Corporate demand listings"
+    },
+    "orders": {
+      "schema": "purchaseOrder",
+      "description": "Transit ledger sheets"
+    },
+    "activityLogs": {
+      "schema": "activityLog",
+      "description": "Public and private activity registers"
+    }
+  }
+}

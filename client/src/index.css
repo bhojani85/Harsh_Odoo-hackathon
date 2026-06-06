@@ -1,0 +1,237 @@
+@import "tailwindcss";
+
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Georgia&family=Space+Grotesk:wght@300;400;500;600&family=Fira+Code&display=swap');
+
+@theme {
+  --font-sans: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Georgia", serif;
+  --font-mono: "Fira Code", monospace;
+
+  /* Custom Color System mapped to the "Noema Immersive" Palette (Deep, Earthy, Warm Dark Atmosphere) */
+  --color-brand-primary: #FF4E00; /* Vibrant Neon Chilean Solitude Accent */
+  --color-brand-secondary: #E0D8D0; /* Rich Warm Sand Ivory Text */
+  --color-brand-secondary-light: #ff6e26;
+  --color-brand-secondary-container: rgba(255, 78, 0, 0.1);
+  --color-brand-on-secondary-container: #FF4E00;
+  
+  --color-brand-tertiary: #1C1917;
+  --color-brand-tertiary-container: rgba(224, 216, 208, 0.05);
+  --color-brand-on-tertiary-container: #E0D8D0;
+  
+  --color-brand-error-container: rgba(239, 68, 68, 0.15);
+  --color-brand-on-error-container: #ef4444;
+  
+  --color-brand-surface-lowest: #050505; /* Pitch Dark Void Void Background */
+  --color-brand-surface-low: #0c0b0a;
+  --color-brand-surface: #0a0908;
+  --color-brand-surface-high: #141312;
+  --color-brand-surface-highest: #23211f;
+  --color-brand-outline-variant: rgba(255, 255, 255, 0.08);
+  
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  --animate-pulse-slow: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-float-slow: float-slow 15s ease-in-out infinite;
+  --animate-float-medium: float-medium 10s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float-slow {
+  0%, 100% {
+    transform: translateY(0px) scale(1) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-24px) scale(1.1) rotate(180deg);
+  }
+}
+
+@keyframes float-medium {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) scale(1);
+  }
+  33% {
+    transform: translateY(-12px) translateX(12px) scale(1.05);
+  }
+  66% {
+    transform: translateY(8px) translateX(-8px) scale(0.95);
+  }
+}
+
+@keyframes shimmer-fast {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #030303;
+  color: #E0D8D0;
+  margin: 0;
+  overflow-x: hidden;
+  height: 100%;
+}
+
+/* Background Atmosphere Layer - Smooth Animated Gradient Orbs */
+.atmosphere {
+  position: fixed;
+  inset: 0;
+  background: #030302;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.atmosphere-orb-1 {
+  position: absolute;
+  top: 15%;
+  left: 10%;
+  width: 50vw;
+  height: 50vw;
+  background: radial-gradient(circle, rgba(255, 78, 0, 0.04) 0%, rgba(20, 10, 5, 0) 70%);
+  filter: blur(80px);
+  animation: float-slow 22s ease-in-out infinite;
+}
+
+.atmosphere-orb-2 {
+  position: absolute;
+  bottom: 10%;
+  right: 5%;
+  width: 60vw;
+  height: 60vw;
+  background: radial-gradient(circle, rgba(28, 59, 87, 0.05) 0%, rgba(5, 10, 15, 0) 70%);
+  filter: blur(100px);
+  animation: float-medium 28s ease-in-out infinite;
+}
+
+.atmosphere-orb-3 {
+  position: absolute;
+  top: 50%;
+  left: 45%;
+  width: 35vw;
+  height: 35vw;
+  background: radial-gradient(circle, rgba(168, 85, 24, 0.03) 0%, rgba(10, 5, 1, 0) 60%);
+  filter: blur(60px);
+  animation: float-slow 18s ease-in-out infinite reverse;
+}
+
+/* Star Dust / Atmospheric Particles overlay */
+.sparkle-particle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  animation: float-medium 8s infinite ease-in-out;
+}
+
+/* Premium Immersive Glass elements with smooth transitions */
+.glass {
+  background: rgba(255, 255, 255, 0.015);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.045);
+  transition: border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.glass:hover {
+  background: rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 78, 0, 0.15);
+  box-shadow: 0 10px 40px -15px rgba(255, 78, 0, 0.06);
+}
+
+/* Interactive Card Shimmer on action cards */
+.shimmer-trigger {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-trigger::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.02) 20%,
+    rgba(255, 78, 0, 0.05) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transition: transform 0.8s ease;
+}
+
+.shimmer-trigger:hover::after {
+  transform: translateX(100%);
+}
+
+.glass-accent {
+  background: rgba(255, 78, 0, 0.02);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 78, 0, 0.1);
+  box-shadow: 0 0 25px -10px rgba(255, 78, 0, 0.1);
+}
+
+.text-glow {
+  text-shadow: 0 0 12px rgba(224, 216, 208, 0.2);
+}
+
+.text-glow-orange {
+  text-shadow: 0 0 12px rgba(255, 78, 0, 0.35);
+}
+
+/* Custom scrollbars matching the desolate basalt textures */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(224, 216, 208, 0.08);
+  border-radius: 9999px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 78, 0, 0.3);
+}
+
+/* Live indicators and adorable cute animated bits */
+.pulse-emerald {
+  animation: pulse-emerald-key 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse-emerald-key {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: .4;
+    transform: scale(1.15);
+  }
+}
+
+.pulse-orange {
+  animation: pulse-orange-key 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse-orange-key {
+  0%, 100% {
+    opacity: 0.9;
+    box-shadow: 0 0 15px rgba(255, 78, 0, 0.3);
+  }
+  50% {
+    opacity: 0.5;
+    box-shadow: 0 0 20px rgba(255, 78, 0, 0.6);
+  }
+}

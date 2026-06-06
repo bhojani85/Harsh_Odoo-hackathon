@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Environment Variables
+.env
+.env.local
+.env.*.local
+
+# Databases (Local SQLite)
+*.db
+*.db-journal
+
+# Redundant files
+vendorbridge (1)/
+
+# Build Directories
+dist/
+build/
+.next/
+out/
+
+# IDE / System files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,242 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "binary"
+}
+
+// Note: SQLite does not support native enums in Prisma.
+// The fields below use String with validation constants:
+// Role: 'ADMIN', 'PROCUREMENT_OFFICER', 'MANAGER', 'VENDOR'
+// UserStatus: 'ACTIVE', 'INACTIVE'
+// VendorStatus: 'PENDING', 'APPROVED', 'REJECTED'
+// RFQStatus: 'DRAFT', 'PUBLISHED', 'CLOSED', 'UNDER_REVIEW', 'APPROVED', 'PO_GENERATED', 'CANCELLED'
+// InvitationStatus: 'INVITED', 'VIEWED', 'SUBMITTED', 'DECLINED'
+// QuotationStatus: 'DRAFT', 'SUBMITTED', 'ACCEPTED', 'REJECTED'
+// ApprovalStatus: 'PENDING', 'APPROVED', 'REJECTED'
+// POStatus: 'DRAFT', 'SENT', 'ACKNOWLEDGED', 'DELIVERED', 'BILLED', 'CANCELLED'
+// InvoiceStatus: 'PENDING_PAYMENT', 'PAID', 'OVERDUE', 'CANCELLED'
+// NotificationType: 'INFO', 'SUCCESS', 'WARNING', 'DANGER'
+
+// -------------------------------------------------------------
+// Database Models
+// -------------------------------------------------------------
+
+model User {
+  id           Int          @id @default(autoincrement())
+  email        String       @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  role         String       @default("PROCUREMENT_OFFICER") // ADMIN, PROCUREMENT_OFFICER, MANAGER, VENDOR
+  status       String       @default("ACTIVE")              // ACTIVE, INACTIVE
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  
+  rfqsCreated      RFQ[]              @relation("RFQsCreated")
+  approvals        ApprovalWorkflow[] @relation("ApprovalsReviewed")
+  posApproved      PurchaseOrder[]    @relation("POsApproved")
+  activityLogs     ActivityLog[]
+  notifications    Notification[]
+  vendorProfile    VendorProfile?
+
+  @@map("users")
+}
+
+model VendorProfile {
+  id           Int          @id @default(autoincrement())
+  userId       Int?         @unique
+  user         User?        @relation(fields: [userId], references: [id])
+  companyName  String
+  category     String
+  gstNumber    String       @unique
+  contactEmail String
+  phone        String
+  addressLine  String
+  country      String
+  status       String       @default("PENDING")            // PENDING, APPROVED, REJECTED
+  rating       Float        @default(5.0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  invitations   RFQVendorInvitation[]
+  quotations    Quotation[]
+  purchaseOrders PurchaseOrder[]
+
+  @@map("vendor_profiles")
+}
+
+model RFQ {
+  id                 Int       @id @default(autoincrement())
+  title              String
+  description        String
+  category           String
+  submissionDeadline DateTime
+  expectedDelivery   DateTime
+  termsConditions    String?
+  attachments        String?   // JSON string of file names / URLs
+  status             String    @default("DRAFT")          // DRAFT, PUBLISHED, CLOSED, UNDER_REVIEW, APPROVED, PO_GENERATED, CANCELLED
+  createdById        Int
+  createdBy          User      @relation("RFQsCreated", fields: [createdById], references: [id])
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  items          RFQItem[]
+  invitations    RFQVendorInvitation[]
+  quotations     Quotation[]
+  approvals      ApprovalWorkflow[]
+  purchaseOrders PurchaseOrder[]
+
+  @@map("rfqs")
+}
+
+model RFQItem {
+  id          Int      @id @default(autoincrement())
+  rfqId       Int
+  rfq         RFQ      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  itemName    String
+  quantity    Int
+  unit        String
+  targetPrice Float?
+
+  quotationItems QuotationItem[]
+
+  @@map("rfq_items")
+}
+
+model RFQVendorInvitation {
+  rfqId       Int
+  rfq         RFQ           @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  vendorId    Int
+  vendor      VendorProfile @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  status      String        @default("INVITED")           // INVITED, VIEWED, SUBMITTED, DECLINED
+  invitedAt   DateTime      @default(now())
+  respondedAt DateTime?
+
+  @@id([rfqId, vendorId])
+  @@map("rfq_vendor_invitations")
+}
+
+model Quotation {
+  id                Int             @id @default(autoincrement())
+  rfqId             Int
+  rfq               RFQ             @relation(fields: [rfqId], references: [id])
+  vendorId          Int
+  vendor            VendorProfile   @relation(fields: [vendorId], references: [id])
+  deliveryTimeline  String
+  notes             String?
+  status            String          @default("DRAFT")              // DRAFT, SUBMITTED, ACCEPTED, REJECTED
+  subtotal          Float
+  taxPercentage     Float           @default(18.0)
+  taxAmount         Float
+  discountPercentage Float          @default(0.0)
+  discountAmount    Float
+  grandTotal        Float
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  items          QuotationItem[]
+  approvals      ApprovalWorkflow[]
+  purchaseOrders PurchaseOrder[]
+
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id          Int       @id @default(autoincrement())
+  quotationId Int
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  rfqItemId   Int
+  rfqItem     RFQItem   @relation(fields: [rfqItemId], references: [id])
+  quantity    Int
+  unitPrice   Float
+  totalPrice  Float
+
+  @@map("quotation_items")
+}
+
+model ApprovalWorkflow {
+  id                 Int            @id @default(autoincrement())
+  rfqId              Int
+  rfq                RFQ            @relation(fields: [rfqId], references: [id])
+  selectedQuotationId Int
+  selectedQuotation  Quotation      @relation(fields: [selectedQuotationId], references: [id])
+  managerId          Int?
+  manager            User?          @relation("ApprovalsReviewed", fields: [managerId], references: [id])
+  remarks            String?
+  status             String         @default("PENDING")            // PENDING, APPROVED, REJECTED
+  decidedAt          DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@map("approval_workflows")
+}
+
+model PurchaseOrder {
+  id           Int      @id @default(autoincrement())
+  poNumber     String   @unique
+  rfqId        Int
+  rfq          RFQ      @relation(fields: [rfqId], references: [id])
+  quotationId  Int
+  quotation    Quotation @relation(fields: [quotationId], references: [id])
+  vendorId     Int
+  vendor       VendorProfile @relation(fields: [vendorId], references: [id])
+  approvedById Int
+  approvedBy   User     @relation("POsApproved", fields: [approvedById], references: [id])
+  status       String   @default("DRAFT")              // DRAFT, SENT, ACKNOWLEDGED, DELIVERED, BILLED, CANCELLED
+  subtotal     Float
+  taxAmount    Float
+  grandTotal   Float
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  invoices Invoice[]
+
+  @@map("purchase_orders")
+}
+
+model Invoice {
+  id            Int           @id @default(autoincrement())
+  invoiceNumber String        @unique
+  poId          Int
+  po            PurchaseOrder @relation(fields: [poId], references: [id])
+  status        String        @default("PENDING_PAYMENT")    // PENDING_PAYMENT, PAID, OVERDUE, CANCELLED
+  dueDate       DateTime
+  subtotal      Float
+  taxAmount     Float
+  grandTotal    Float
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@map("invoices")
+}
+
+model ActivityLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  user       User?    @relation(fields: [userId], references: [id])
+  actionType String
+  entityType String
+  entityId   String
+  details    String
+  createdAt  DateTime @default(now())
+
+  @@map("activity_logs")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  type      String   @default("INFO")               // INFO, SUCCESS, WARNING, DANGER
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}

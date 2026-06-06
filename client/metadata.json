@@ -1,0 +1,6 @@
+{
+  "name": "VendorBridge",
+  "description": "Secure corporate procurement and supplier network dashboard for streamline procurement and supply chains.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
